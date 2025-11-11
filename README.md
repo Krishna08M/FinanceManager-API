@@ -3,20 +3,16 @@ FinanceManager-API: Personal Finance Tracker (.NET + JS)
 A full-stack **Personal Finance Management** web application built using **ASP.NET Core**, **Entity Framework**, and a **JavaScript + HTML frontend**.  
 It helps users track **income, expenses, and monthly budgets**, providing a clean **financial summary dashboard**.
 
----
+## Features
 
-## 🚀 Features
+Add income and expense transactions  
+Set monthly budgets per category  
+View summary reports (Income, Expense, Net Balance)  
+Analyze budget utilization by category  
+Automatically highlight overspending in red  
+Responsive and lightweight frontend  
 
-✅ Add income and expense transactions  
-✅ Set monthly budgets per category  
-✅ View summary reports (Income, Expense, Net Balance)  
-✅ Analyze budget utilization by category  
-✅ Automatically highlight overspending in red  
-✅ Responsive and lightweight frontend  
-
----
-
-## 🧠 Tech Stack
+## Tech Stack
 
 | Layer | Technology Used |
 |-------|------------------|
@@ -29,7 +25,7 @@ It helps users track **income, expenses, and monthly budgets**, providing a clea
 
 ---
 
-## ⚙️ Project Structure
+## Project Structure
 FinanceManager-API
 ┣ 📂 Controllers
 ┃ ┣ AnalysisController.cs
