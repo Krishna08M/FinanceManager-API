@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Personal Finance Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        input[type="text"], input[type="number"], input[type="date"], button { 
+            padding: 10px; margin: 5px 0; display: block; width: 300px; 
+        }
+        #transactionList, #budgetReport { margin-top: 5px; padding: 10px; }
+        .expense { color: red; }
+        .income { color: green; }
+        .transaction-row { border-bottom: 1px dotted #eee; padding: 5px 0; display: flex; gap: 20px; }
+        .header { font-weight: bold; padding: 10px 0; }
+    </style>
+</head>
+<body>
+    <h2>💵 Add New Transaction</h2>
+    <input type="text" id="description" placeholder="Description" required>
+    <input type="number" id="amount" placeholder="Amount (Expense: -100, Income: 200)" required>
+    <input type="date" id="date" required>
+    <input type="text" id="category" placeholder="Category (e.g., Groceries)" required>
+    <input type="text" id="account" placeholder="Account (e.g., Checking)" required>
+    <button onclick="addTransaction()">Submit Transaction</button>
+    <button onclick="clearHistory()" style="background-color: darkred; color: white; margin-top: 20px;">
+        Clear All History
+    </button>
+
+    <hr>
+    
+    <h2>💰 Financial Summary</h2>
+    <div id="summaryReport" style="padding: 10px; border: 1px solid #ddd; background-color: #f9f9f9;">
+        Loading Summary...
+    </div>
+    <hr>
+    <h2>🎯 Set Monthly Budget Limit</h2>
+    <div style="padding: 10px; border: 1px solid #ddd; background-color: #f0f0ff;">
+        <input type="text" id="budget_category" placeholder="Category (e.g., Groceries, Rent)" required>
+        <input type="number" id="budget_limit" placeholder="Monthly Limit (e.g., 15000)" required>
+        <button onclick="setBudgetLimit()">Set Limit</button>
+    </div>
+    <hr>
+    
+    <h2>📊 Budget Check</h2>
+    <div id="budgetReport">
+        Loading Budget Data...
+    </div>
+
+    <hr>
+
+    <h2>🧾 Transaction History</h2>
+    <div class="header transaction-row" style="font-weight: bold; border-bottom: 2px solid #ccc; padding-bottom: 5px;">
+        Date | Description | Amount | Category | Account
+    </div>
+    <div id="transactionList">
+        Loading Transactions...
+    </div>
+
+    <script>
+        
+        const API_URL = 'http://localhost:5155/api/Transactions'; 
+
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-IN', { 
+                style: 'currency', 
+                currency: 'INR' 
+            }).format(amount);
+        }
+
+        function displaySummary(data) {
+            const summaryEl = document.getElementById('summaryReport');
+            const budgetEl = document.getElementById('budgetReport');
+            
+            summaryEl.innerHTML = `
+                <p><strong>Month:</strong> ${data.month}</p>
+                <p><strong>Total Income:</strong> <span style="color: green;">${formatCurrency(data.totalIncome)}</span></p>
+                <p><strong>Total Expense:</strong> <span style="color: red;">${formatCurrency(data.totalExpense)}</span></p>
+                <p><strong>Net Balance:</strong> <span style="font-weight: bold;">${formatCurrency(data.netBalance)}</span></p>
+                <p><strong>Average Daily Expense:</strong> ${formatCurrency(data.averageDailyExpense)}</p>
+            `;
+
+           
+            let budgetHtml = `
+                <div class="header transaction-row" style="border-bottom: 2px solid #333;">
+                    Category | Limit | Spent | Remaining
+                </div>
+            `;
+            data.budgetReport.forEach(item => {
+                const isOver = item.remaining < 0;
+                budgetHtml += `
+                    <div class="transaction-row" style="color: ${isOver ? 'darkred' : 'inherit'};">
+                        ${item.category} | 
+                        ${formatCurrency(item.limit)} | 
+                        ${formatCurrency(item.spent)} | 
+                        <span style="font-weight: bold;">${formatCurrency(item.remaining)}</span>
+                    </div>
+                `;
+            });
+            
+            if (data.budgetReport.length === 0) {
+                budgetHtml += '<p>No expenses recorded or no budgets set for this month.</p>';
+            }
+
+            budgetEl.innerHTML = budgetHtml;
+        }
+
+        function displayTransactions(transactions) {
+            const listElement = document.getElementById('transactionList');
+            listElement.innerHTML = '';
+            
+            transactions.sort((a, b) => new Date(b.date) - new Date(a.date)); 
+            
+            transactions.forEach(t => {
+                const item = document.createElement('div');
+                item.className = 'transaction-row';
+                
+                const isExpense = t.amount < 0;
+                const amountText = formatCurrency(t.amount); 
+
+                item.innerHTML = 
+                    `${new Date(t.date).toLocaleDateString()} | 
+                    ${t.description} | 
+                    <span class="${isExpense ? 'expense' : 'income'}">${amountText}</span> | 
+                    ${t.category} | ${t.account}`;
+                
+                listElement.appendChild(item);
+            });
+        }
+
+
+        async function initializeData() {
+            try {
+                
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = today.getMonth() + 1;
+                
+                const SUMMARY_URL = `http://localhost:5155/api/Analysis/Summary/${year}/${month}`;
+                
+                const summaryResponse = await fetch(SUMMARY_URL);
+                if (!summaryResponse.ok) throw new Error('Failed to fetch summary');
+
+                const summaryData = await summaryResponse.json();
+                console.log("--- FULL SERVER RESPONSE DATA ---");
+                console.log(summaryData); 
+                console.log("---------------------------------");
+                displaySummary(summaryData);
+
+
+                
+                const listResponse = await fetch(API_URL);
+                if (!listResponse.ok) throw new Error('Failed to fetch transactions');
+
+                const transactions = await listResponse.json();
+                displayTransactions(transactions);
+
+            } catch (error) {
+                document.getElementById('transactionList').innerHTML = 
+                    'Error connecting to API. Is the .NET backend running?';
+                console.error('Fetch error:', error);
+            }
+        }
+
+
+        async function addTransaction() {
+            const dateInput = document.getElementById('date').value;
+            
+            const transaction = {
+                description: document.getElementById('description').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                date: dateInput ? new Date(dateInput).toISOString() : new Date().toISOString(), 
+                category: document.getElementById('category').value,
+                account: document.getElementById('account').value
+            };
+
+            if (Object.values(transaction).some(x => x === null || x === undefined || x === "")) {
+                alert('Please fill out all fields.');
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(transaction)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+
+                
+                document.getElementById('description').value = '';
+                document.getElementById('amount').value = '';
+                document.getElementById('date').value = '';
+                document.getElementById('category').value = '';
+                document.getElementById('account').value = '';
+                
+                initializeData(); 
+            } catch (error) {
+                alert('Failed to post transaction. Check console (F12) for details.');
+                console.error('POST error:', error);
+            }
+        }
+        
+        async function setBudgetLimit() {
+            const category = document.getElementById('budget_category').value;
+            const limit = parseFloat(document.getElementById('budget_limit').value);
+            
+            
+            const today = new Date();
+            const month = today.getMonth() + 1;
+            const year = today.getFullYear();
+
+            if (!category || isNaN(limit) || limit <= 0) {
+                alert('Please enter a valid category and a positive limit.');
+                return;
+            }
+
+            const budgetData = {
+                category: category,
+                limit: limit,
+                month: month,
+                year: year
+            };
+            
+            try {
+                const BUDGET_URL = 'http://localhost:5155/api/Analysis/Budgets';
+
+                const response = await fetch(BUDGET_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(budgetData)
+                });
+
+                if (response.ok) {
+                    alert(`Budget of ${formatCurrency(limit)} set for ${category}.`);
+                    
+                    
+                    document.getElementById('budget_category').value = '';
+                    document.getElementById('budget_limit').value = '';
+                    
+                    initializeData(); 
+                } else {
+                    throw new Error(`Failed to set budget. Status: ${response.status}`);
+                }
+            } catch (error) {
+                alert('Error setting budget. Is the backend running?');
+                console.error('Budget POST Error:', error);
+            }
+        }
+        
+        async function clearHistory() {
+            if (!confirm("Are you sure you want to permanently delete ALL transaction history? This cannot be undone.")) {
+                return; 
+            }
+
+            try {
+                const CLEAR_URL = 'http://localhost:5155/api/Transactions/ClearAll'; 
+
+                const response = await fetch(CLEAR_URL, {
+                    method: 'DELETE' 
+                });
+
+                if (response.status === 204) {
+                    alert("All transaction history has been cleared!");
+                    initializeData(); 
+                } else {
+                    throw new Error(`Deletion failed with status: ${response.status}`);
+                }
+            } catch (error) {
+                alert("Error clearing history. Check console for details.");
+                console.error("Clear History Error:", error);
+            }
+        }
+
+        
+        document.addEventListener('DOMContentLoaded', initializeData);
+
+    </script>
+</body>
+</html>
